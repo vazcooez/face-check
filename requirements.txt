@@ -3,3 +3,4 @@ opencv-python>=4.8
 numpy
 pillow
 gradio>=4.0
+truststore    # use the OS certificate store for model downloads (works behind antivirus/company proxies)

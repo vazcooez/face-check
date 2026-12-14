@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import os
 import shutil
+import ssl
 import sys
 import tempfile
 import urllib.request
@@ -17,13 +18,36 @@ SFACE_URL = f"{_ZOO}/face_recognition_sface/face_recognition_sface_2021dec.onnx"
 BUFFALO_L_URL = "https://github.com/deepinsight/insightface/releases/download/v0.7/buffalo_l.zip"
 
 
+def _ssl_context():
+    """Trust the operating system's certificate store (as pip does), so downloads work behind
+    antivirus / company proxies that inspect HTTPS. Falls back to certifi, then Python's default."""
+    try:
+        import truststore
+
+        return truststore.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
+    except ImportError:
+        pass
+    try:
+        import certifi
+
+        return ssl.create_default_context(cafile=certifi.where())
+    except ImportError:
+        return ssl.create_default_context()
+
+
 def _download(url: str, dest: Path) -> None:
     dest.parent.mkdir(parents=True, exist_ok=True)
     print(f"[facematch] downloading {url}", file=sys.stderr)
     fd, tmp = tempfile.mkstemp(dir=dest.parent, suffix=".part")
     os.close(fd)
     try:
-        with urllib.request.urlopen(url) as r, open(tmp, "wb") as f:
+        try:
+            r = urllib.request.urlopen(url, context=_ssl_context())
+        except OSError as e:
+            raise RuntimeError(
+                f"Could not download {url} ({e}).\nDownload it with your browser instead and save it as:\n  {dest}\n"
+                "then try again.") from None
+        with r, open(tmp, "wb") as f:
             total = int(r.headers.get("Content-Length") or 0)
             done = 0
             while chunk := r.read(1 << 20):

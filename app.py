@@ -22,7 +22,10 @@ _matchers: dict[tuple, Matcher] = {}
 def get_matcher(engines):
     key = tuple(engines)
     if key not in _matchers:
-        _matchers[key] = Matcher(engines)
+        try:
+            _matchers[key] = Matcher(engines)
+        except RuntimeError as e:
+            raise gr.Error(str(e))
     return _matchers[key]
 
 

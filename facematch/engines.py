@@ -125,7 +125,11 @@ class ArcFaceEngine(Engine):
 
     def __init__(self, detector=None):
         super().__init__(detector)
-        import onnxruntime as ort
+        try:
+            import onnxruntime as ort
+        except ImportError:
+            raise RuntimeError("The arcface engine needs onnxruntime: pip install onnxruntime "
+                               "(not yet available for the newest Python versions: use Python 3.12 or 3.13, see README).") from None
 
         providers = [p for p in ("CUDAExecutionProvider", "CoreMLExecutionProvider", "CPUExecutionProvider")
                      if p in ort.get_available_providers()]
@@ -145,7 +149,10 @@ class RekognitionEngine:
     name = "aws"
 
     def __init__(self, region: str | None = None):
-        import boto3
+        try:
+            import boto3
+        except ImportError:
+            raise RuntimeError("The aws engine needs boto3: pip install boto3") from None
 
         self.client = boto3.client("rekognition", region_name=region)
         self._cache: dict[str, bytes] = {}

@@ -1,0 +1,3 @@
+# Optional engines
+onnxruntime   # arcface engine (NVIDIA GPU: install onnxruntime-gpu instead)
+boto3         # aws engine (Amazon Rekognition)

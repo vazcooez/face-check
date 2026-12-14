@@ -9,15 +9,35 @@ added as an optional online engine.
 
 ## Install
 
-Python 3.9+.
+Use **Python 3.12 or 3.13**. Brand-new Python releases (such as 3.15) often have
+no ready-made packages yet for `onnxruntime` and some web-UI dependencies, so
+`pip install` fails with "No matching distribution found".
+
+Windows (the `py` launcher picks the version; install 3.12 from python.org if `py -3.12` is not found):
+
+```bat
+git clone https://github.com/vazcooez/face-check
+cd face-check
+py -3.12 -m venv .venv
+.venv\Scripts\activate
+pip install -r requirements.txt
+pip install -r requirements-extra.txt
+```
+
+macOS / Linux:
 
 ```bash
 git clone https://github.com/vazcooez/face-check
 cd face-check
-python -m venv .venv
-source .venv/bin/activate        # Windows: .venv\Scripts\activate
+python3.12 -m venv .venv
+source .venv/bin/activate
 pip install -r requirements.txt
+pip install -r requirements-extra.txt
 ```
+
+`requirements.txt` is all you need for the `sface` engine and the web app.
+`requirements-extra.txt` adds the optional `arcface` (onnxruntime) and `aws`
+(boto3) engines; skip it, or install just one line of it, if you don't need them.
 
 Models download on first use to `~/.cache/facematch` (change it with the
 `FACEMATCH_MODELS` environment variable). After that, no internet is needed for

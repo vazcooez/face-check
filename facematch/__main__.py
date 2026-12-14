@@ -33,7 +33,11 @@ def main(argv=None) -> int:
     if not targets:
         ap.error(f"no images found in {a.folder}")
 
-    matcher = Matcher(a.engine, a.aws_region)
+    try:
+        matcher = Matcher(a.engine, a.aws_region)
+    except RuntimeError as e:
+        print(f"error: {e}", file=sys.stderr)
+        return 2
     t0 = time.time()
 
     def progress(i, n, path):

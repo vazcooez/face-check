@@ -1,6 +1,5 @@
+# Core: command line + sface engine + web UI
 opencv-python>=4.8
 numpy
 pillow
-onnxruntime        # for the arcface engine (use onnxruntime-gpu for NVIDIA GPUs)
-gradio>=4.0        # for the web UI (app.py)
-boto3              # only for the optional aws engine
+gradio>=4.0

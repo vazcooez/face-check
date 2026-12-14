@@ -37,7 +37,9 @@ pip install -r requirements-extra.txt
 
 `requirements.txt` is all you need for the `sface` engine and the web app.
 `requirements-extra.txt` adds the optional `arcface` (onnxruntime) and `aws`
-(boto3) engines; skip it, or install just one line of it, if you don't need them.
+(boto3) engines. On Windows, `arcface` also needs the
+[Microsoft Visual C++ Redistributable (x64)](https://aka.ms/vs/17/release/vc_redist.x64.exe);
+without it you get "DLL load failed". Skip `requirements-extra.txt`, or install just one line of it, if you don't need them.
 
 Models download on first use to `~/.cache/facematch` (change it with the
 `FACEMATCH_MODELS` environment variable). After that, no internet is needed for

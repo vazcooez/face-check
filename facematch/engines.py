@@ -9,6 +9,9 @@ from __future__ import annotations
 
 import io
 import math
+import os
+
+os.environ.setdefault("OPENCV_LOG_LEVEL", "ERROR")  # hide harmless 'setPreferableTarget' warnings
 from dataclasses import dataclass, field
 
 import cv2
@@ -127,9 +130,13 @@ class ArcFaceEngine(Engine):
         super().__init__(detector)
         try:
             import onnxruntime as ort
-        except ImportError:
+        except ModuleNotFoundError:
             raise RuntimeError("The arcface engine needs onnxruntime: pip install onnxruntime "
                                "(not yet available for the newest Python versions: use Python 3.12 or 3.13, see README).") from None
+        except ImportError as e:  # usually "DLL load failed" on Windows
+            raise RuntimeError(f"onnxruntime is installed but failed to load ({e}). On Windows, install the Microsoft "
+                               "Visual C++ Redistributable (x64), https://aka.ms/vs/17/release/vc_redist.x64.exe, "
+                               "then restart the app. The sface engine works without it.") from None
 
         providers = [p for p in ("CUDAExecutionProvider", "CoreMLExecutionProvider", "CPUExecutionProvider")
                      if p in ort.get_available_providers()]

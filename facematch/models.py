@@ -30,7 +30,7 @@ def _download(url: str, dest: Path) -> None:
                 f.write(chunk)
                 done += len(chunk)
                 if total:
-                    print(f"\r  {done / total:6.1%} of {total / 1e6:.0f} MB", end="", file=sys.stderr)
+                    print(f"\r  {done / total:6.1%} of {total / 1e6:.1f} MB", end="", file=sys.stderr)
         print(file=sys.stderr)
         os.replace(tmp, dest)
     finally:

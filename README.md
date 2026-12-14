@@ -71,6 +71,8 @@ matched face boxed) and `results/results.csv`.
 | `--top N` | rows to print (0 = all) |
 | `--source-face N` | which face to use if the source photo has several (0 = largest) |
 | `--no-recursive` | skip sub-folders |
+| `--met-days N` | human score: days since the viewer met the source person (default 21) |
+| `--met-via virtual\|in-person` | human score: how they met (default `virtual`) |
 | `--aws-region` | region for the `aws` engine |
 
 ## Engines
@@ -95,6 +97,32 @@ Rekognition does its own detection.
   ≥10 % likely different · below that, different.
 * If a photo has several faces, the best-matching face is the one scored and boxed.
   If the source has several faces, the largest one is used and a warning is shown.
+
+### 👤 Human recognition score
+
+A second, separate score: **would someone who met the source person once, N days
+ago over a video call (or in person), say "that's them" on seeing this photo?**
+Set the days and how they met in the web app, or with `--met-days` / `--met-via`.
+It combines:
+
+* **face at call quality**: both faces are shrunk to the size a face has on a
+  video call (about 90 px wide), compressed and slightly blurred, then compared
+  again with the face model(s). Detail a model sees in a sharp photo but a
+  viewer never saw on the call no longer counts.
+* **appearance cues** people rely on for faces they don't know well: skin tone,
+  hair colour (just above the face), and face proportions (eye spacing vs.
+  eye-to-mouth distance, mouth width). Colours are white-balanced and
+  exposure-normalised first.
+* **memory**: memory strength falls with time (about e^(−days/30) for a video
+  call, e^(−days/60) in person). Weaker memory means the viewer tells people
+  apart less sharply (lookalikes score relatively higher) and is less likely
+  to recognise even the right person. After 21 days of a video call, even a
+  perfect match tops out at about 75 %.
+
+This is a heuristic built on research findings about unfamiliar-face
+recognition, not a model trained or validated on real people's judgements.
+Treat it as a rough guide, and compare it across photos rather than reading
+it as an exact chance. It needs a local engine (`sface` or `arcface`).
 
 The probability is a calibrated *estimate*, not a forensic identification. Low
 light, strong angles, sunglasses, very small faces, children and twins all reduce

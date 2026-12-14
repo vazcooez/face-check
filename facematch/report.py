@@ -16,12 +16,16 @@ def write_csv(results: list[Result], engines: list[str], path: str) -> None:
     with open(path, "w", newline="", encoding="utf-8") as f:
         w = csv.writer(f)
         w.writerow(["rank", "file", "probability_same_person", "verdict", "faces_found",
+                    "human_recognition", "human_face_call_quality", "human_skin", "human_hair", "human_shape",
                     *[f"{e}_similarity" for e in engines], *[f"{e}_probability" for e in engines], "error"])
         for i, r in enumerate(results, 1):
             sims = [_fmt(r.scores.get(e) and r.scores[e].similarity) for e in engines]
             probs = [_fmt(r.scores.get(e) and r.scores[e].probability) for e in engines]
             errs = "; ".join(filter(None, [r.error, *[(s.error and f"{e}: {s.error}") for e, s in r.scores.items()]]))
-            w.writerow([i, r.path, f"{r.probability:.4f}", r.verdict, r.faces_found, *sims, *probs, errs])
+            hu = r.human
+            hum = [_fmt(hu and hu.probability), _fmt(hu and hu.face), _fmt(hu and hu.skin), _fmt(hu and hu.hair),
+                   _fmt(hu and hu.shape)]
+            w.writerow([i, r.path, f"{r.probability:.4f}", r.verdict, r.faces_found, *hum, *sims, *probs, errs])
 
 
 def _fmt(v):
@@ -62,6 +66,14 @@ def _colour(p: float) -> str:
     return "#1a7f37" if p >= 0.65 else "#9a6700" if p >= 0.35 else "#cf222e"
 
 
+def _human_html(r: Result) -> str:
+    if not r.human:
+        return ""
+    h = r.human
+    return (f'<div class="h">👤 Person who met them: <b style="color:{_colour(h.probability)}">{h.probability:.0%}</b>'
+            f'<br>{html.escape(h.detail())}</div>')
+
+
 def write_html(results: list[Result], info: dict, engines: list[str], path: str) -> None:
     rows = []
     for i, r in enumerate(results, 1):
@@ -73,8 +85,11 @@ def write_html(results: list[Result], info: dict, engines: list[str], path: str)
         rows.append(f"""<div class="card"><img src="{thumbnail(r.path, r.box)}">
 <div class="rank">#{i}</div><div class="p" style="color:{_colour(p)}">{p:.0%}</div>
 <div class="v">{html.escape(r.verdict)}</div><div class="bar"><span style="width:{p*100:.0f}%;background:{_colour(p)}"></span></div>
+{_human_html(r)}
 <div class="d">{detail}<div>faces in image: {r.faces_found}</div>{html.escape(r.error or '')}</div>
 <div class="f" title="{html.escape(r.path)}">{html.escape(os.path.basename(r.path))}</div></div>""")
+    human_line = (f"<br><b>Human score:</b> would someone who {html.escape(info['human'])} "
+                  "say it's the same person?") if info.get("human") else ""
     warn = f'<p class="warn">{html.escape(info["warning"])}</p>' if info.get("warning") else ""
     doc = f"""<!DOCTYPE html><html><head><meta charset="utf-8"><title>Face match report</title><style>
 body{{font:14px system-ui,sans-serif;margin:24px;background:#f6f8fa;color:#1f2328}}
@@ -86,14 +101,18 @@ body{{font:14px system-ui,sans-serif;margin:24px;background:#f6f8fa;color:#1f232
 .p{{font-size:26px;font-weight:700;margin-top:6px}} .v{{font-weight:600}}
 .bar{{height:6px;background:#eaeef2;border-radius:3px;margin:6px 0}} .bar span{{display:block;height:100%;border-radius:3px}}
 .d{{color:#59636e;font-size:12px}} .f{{font-size:12px;margin-top:4px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}}
+.h{{background:#f0f4ff;border-radius:6px;padding:6px;margin:6px 0;font-size:12px}} .h b{{font-size:16px}}
 .warn{{background:#fff8c5;padding:8px;border-radius:6px}} .note{{color:#59636e;font-size:12px;max-width:900px}}
 </style></head><body><h1>Face match report</h1>
 <div class="src"><img src="{thumbnail(info['source'], info.get('box'), 160)}" width="160"><div>
 <b>Source:</b> {html.escape(info['source'])}<br><b>Engines:</b> {', '.join(engines)}<br>
-<b>Images compared:</b> {len(results)}</div></div>{warn}
+<b>Images compared:</b> {len(results)}{human_line}</div></div>{warn}
 <p class="note">Probability is an approximate estimate derived from each model's similarity score
 (a logistic curve centred on the model's published match threshold), averaged across engines.
-It is not a forensic identification. Treat results as leads to be confirmed by a person.</p>
+It is not a forensic identification.
+The 👤 human score is a separate rough estimate of whether a person who met the source as described would say
+"that's them": it compares the faces at video-call quality and adds the cues casual acquaintances rely on
+(skin tone, hair, face shape), scaled by how faded their memory is. It is a heuristic, not validated on human judgements. Treat results as leads to be confirmed by a person.</p>
 <div class="grid">{''.join(rows)}</div></body></html>"""
     with open(path, "w", encoding="utf-8") as f:
         f.write(doc)

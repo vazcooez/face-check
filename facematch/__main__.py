@@ -7,6 +7,7 @@ import sys
 import time
 
 from .core import Matcher, list_images
+from .human import CONTEXTS, HumanSettings
 from .report import write_csv, write_html
 
 
@@ -22,6 +23,10 @@ def main(argv=None) -> int:
     ap.add_argument("--top", type=int, default=20, help="rows to print (default 20; 0 = all)")
     ap.add_argument("--source-face", type=int, default=0, help="which face to use if the source has several (0 = largest)")
     ap.add_argument("--no-recursive", action="store_true", help="only look at the top level of FOLDER")
+    ap.add_argument("--met-days", type=float, default=21,
+                    help="human score: days since the viewer met the source person (default 21)")
+    ap.add_argument("--met-via", choices=list(CONTEXTS), default="virtual",
+                    help="human score: how they met (default virtual)")
     ap.add_argument("--aws-region", default=None, help="AWS region for the aws engine")
     a = ap.parse_args(argv)
 
@@ -34,7 +39,7 @@ def main(argv=None) -> int:
         ap.error(f"no images found in {a.folder}")
 
     try:
-        matcher = Matcher(a.engine, a.aws_region)
+        matcher = Matcher(a.engine, a.aws_region, HumanSettings(a.met_days, a.met_via))
     except RuntimeError as e:
         print(f"error: {e}", file=sys.stderr)
         return 2
@@ -58,9 +63,12 @@ def main(argv=None) -> int:
     write_html(results, info, matcher.engine_names, html_path)
 
     shown = results if a.top == 0 else results[: a.top]
-    print(f"\n{'#':>3}  {'P(same)':>7}  {'similarity':>10}  {'verdict':<24}  file")
+    if info.get("human"):
+        print(f"Human score: would someone who {info['human']} say it's the same person?", file=sys.stderr)
+    print(f"\n{'#':>3}  {'P(same)':>7}  {'human':>6}  {'similarity':>10}  {'verdict':<24}  file")
     for i, r in enumerate(shown, 1):
-        print(f"{i:>3}  {r.probability:>7.1%}  {r.similarity:>10.3f}  {r.verdict:<24}  {r.path}")
+        hum = f"{r.human.probability:>6.0%}" if r.human else f"{'-':>6}"
+        print(f"{i:>3}  {r.probability:>7.1%}  {hum}  {r.similarity:>10.3f}  {r.verdict:<24}  {r.path}")
     print(f"\nReport: {os.path.abspath(html_path)}\nCSV:    {os.path.abspath(csv_path)}")
     return 0
 

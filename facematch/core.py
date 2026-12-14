@@ -9,6 +9,7 @@ from typing import Callable, Iterable
 import numpy as np
 
 from .engines import LOCAL_ENGINES, Detector, RekognitionEngine, load_image
+from .human import HumanScore, HumanSettings, appearance, compare_appearance, face_at_call_quality, human_score
 
 IMAGE_EXTS = {".jpg", ".jpeg", ".png", ".bmp", ".webp", ".tif", ".tiff", ".gif"}
 
@@ -38,6 +39,7 @@ class Result:
     faces_found: int = 0
     box: tuple[int, int, int, int] | None = None  # best-matching face in this image
     scores: dict[str, EngineScore] = field(default_factory=dict)
+    human: HumanScore | None = None  # would a person who met the source take this for them?
     error: str | None = None
 
     @property
@@ -66,7 +68,9 @@ def list_images(folder: str, recursive: bool = True) -> list[str]:
 
 
 class Matcher:
-    def __init__(self, engines: Iterable[str] = ("sface",), aws_region: str | None = None):
+    def __init__(self, engines: Iterable[str] = ("sface",), aws_region: str | None = None,
+                 human: HumanSettings | None = None):
+        self.human = human or HumanSettings()
         engines = list(dict.fromkeys(engines))
         unknown = [e for e in engines if e not in LOCAL_ENGINES and e != "aws"]
         if unknown or not engines:
@@ -84,8 +88,9 @@ class Matcher:
             progress: Callable[[int, int, str], None] | None = None) -> tuple[list[Result], dict]:
         """Score each target. Returns (results sorted best-first, info about the source)."""
         src_img, src_faces = self.source_faces(source)
-        info = {"source": source, "faces_in_source": 0, "box": None, "warning": None}
-        ref = {}
+        info = {"source": source, "faces_in_source": 0, "box": None, "warning": None,
+                "human": self.human.describe() if self.local else None}
+        ref, src_face, src_look = {}, {}, None
         if self.local:
             faces = next(iter(src_faces.values()))
             info["faces_in_source"] = len(faces)
@@ -98,6 +103,8 @@ class Matcher:
                 info["warning"] = (f"Source image contains {len(faces)} faces; using face #{source_face} "
                                    "(faces are numbered largest first).")
             ref = {name: fs[source_face].embedding for name, fs in src_faces.items()}
+            src_face = {name: fs[source_face] for name, fs in src_faces.items()}
+            src_look = appearance(src_img, faces[source_face])
 
         src_abs = os.path.abspath(source)
         targets = [t for t in targets if os.path.abspath(t) != src_abs]
@@ -109,7 +116,7 @@ class Matcher:
             try:
                 if self.local:
                     img = load_image(path)
-                    first = True
+                    call_scores, best = [], None
                     for name, eng in self.local.items():
                         faces = eng.faces(img)
                         res.faces_found = len(faces)
@@ -118,9 +125,12 @@ class Matcher:
                         sims = [eng.similarity(ref[name], f.embedding) for f in faces]
                         k = int(np.argmax(sims))
                         res.scores[name] = EngineScore(sims[k], eng.probability(sims[k]))
-                        if first:
-                            res.box = faces[k].box
-                            first = False
+                        best = best or faces[k]
+                        call_scores.append(face_at_call_quality(eng, src_img, src_face[name], img, faces[k], self.human))
+                    if best is not None:
+                        res.box = best.box
+                        skin, hair, shape = compare_appearance(src_look, appearance(img, best))
+                        res.human = human_score(float(np.mean(call_scores)), skin, hair, shape, self.human)
                 if self.aws:
                     try:
                         sim, n = self.aws.compare(source, path)

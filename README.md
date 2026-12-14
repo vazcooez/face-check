@@ -12,7 +12,8 @@ added as an optional online engine.
 Python 3.9+.
 
 ```bash
-cd face-match
+git clone https://github.com/vazcooez/face-check
+cd face-check
 python -m venv .venv
 source .venv/bin/activate        # Windows: .venv\Scripts\activate
 pip install -r requirements.txt

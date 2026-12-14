@@ -1,0 +1,79 @@
+# Face Match
+
+Give it **one source photo** and **a folder of photos**. It finds the faces in every
+photo and ranks them by how likely they are to be the same person as the source,
+with a similarity score and an estimated probability for each.
+
+Runs fully on your own machine with open-weight models. Amazon Rekognition can be
+added as an optional online engine.
+
+## Install
+
+Python 3.9+.
+
+```bash
+cd face-match
+python -m venv .venv
+source .venv/bin/activate        # Windows: .venv\Scripts\activate
+pip install -r requirements.txt
+```
+
+Models download on first use to `~/.cache/facematch` (change it with the
+`FACEMATCH_MODELS` environment variable). After that, no internet is needed for
+the local engines.
+
+## Use: web app
+
+```bash
+python app.py
+```
+
+Your browser opens at http://127.0.0.1:7860. Choose the source photo, type the
+folder path (or drag photos in), tick the engines, then click **Compare**. You
+get a ranked gallery, a score table, and a CSV and HTML report to download.
+
+## Use: command line
+
+```bash
+python -m facematch path/to/source.jpg path/to/folder -e sface arcface -o results
+```
+
+This prints a ranked table and writes `results/report.html` (thumbnails with the
+matched face boxed) and `results/results.csv`.
+
+| option | meaning |
+|---|---|
+| `-e sface arcface aws` | engines to use; several are averaged (default `sface`) |
+| `-o DIR` | output folder (default `facematch_results`) |
+| `--top N` | rows to print (0 = all) |
+| `--source-face N` | which face to use if the source photo has several (0 = largest) |
+| `--no-recursive` | skip sub-folders |
+| `--aws-region` | region for the `aws` engine |
+
+## Engines
+
+| engine | runs | accuracy | licence / cost |
+|---|---|---|---|
+| `sface` | locally (OpenCV) | good, very fast on CPU | Apache-2.0: fine for commercial use |
+| `arcface` | locally (ONNX Runtime; uses a GPU if `onnxruntime-gpu` is installed) | best of the local ones (ArcFace R50, WebFace600K) | InsightFace weights: **non-commercial research use only** |
+| `aws` | Amazon Rekognition CompareFaces | very good | paid per image; photos are sent to AWS. Needs AWS credentials (`aws configure`) |
+
+Faces are found with OpenCV's YuNet detector (MIT licence). For `aws`,
+Rekognition does its own detection.
+
+## How the scores work
+
+* **similarity**: cosine similarity between face embeddings (−1 to 1; for `aws`,
+  Rekognition's similarity divided by 100). Higher means more alike.
+* **P(same)**: the similarity mapped through a logistic curve centred on the
+  model's published match threshold (sface 0.363, arcface 0.28, aws 80 %). With
+  several engines, their probabilities are averaged.
+* **verdict**: ≥90 % very likely same · ≥65 % likely same · 35–65 % uncertain ·
+  ≥10 % likely different · below that, different.
+* If a photo has several faces, the best-matching face is the one scored and boxed.
+  If the source has several faces, the largest one is used and a warning is shown.
+
+The probability is a calibrated *estimate*, not a forensic identification. Low
+light, strong angles, sunglasses, very small faces, children and twins all reduce
+reliability. Treat high scores as leads and confirm them by eye. Check the laws
+that apply to you (e.g. GDPR/BIPA) before processing other people's biometric data.

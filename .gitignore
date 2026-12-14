@@ -1,0 +1,4 @@
+__pycache__/
+*.pyc
+facematch_results/
+.venv/
